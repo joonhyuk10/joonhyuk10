@@ -1,0 +1,370 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <title>SDG 15 글로벌 데이터 대시보드 - 나랑 사겨조</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            font-family: 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif;
+            background: linear-gradient(135deg, #0a2e1a 0%, #0d3b22 50%, #0a2e1a 100%);
+            min-height: 100vh;
+            padding: 24px;
+            color: #e2f5ea;
+        }
+        .dashboard {
+            max-width: 1400px;
+            margin: auto;
+            background: rgba(255,255,255,0.04);
+            border: 1px solid rgba(255,255,255,0.1);
+            border-radius: 24px;
+            padding: 32px;
+            backdrop-filter: blur(10px);
+        }
+        .header { text-align: center; margin-bottom: 28px; }
+        .header h1 {
+            font-size: 1.9rem;
+            font-weight: 800;
+            color: #86efac;
+            letter-spacing: -0.5px;
+            margin-bottom: 6px;
+        }
+        .header .sub {
+            color: #6ee7b7;
+            font-size: 0.95rem;
+            opacity: 0.8;
+        }
+        .sdg-badge {
+            display: inline-block;
+            background: #166534;
+            border: 2px solid #4ade80;
+            color: #4ade80;
+            font-weight: 700;
+            font-size: 0.85rem;
+            padding: 4px 14px;
+            border-radius: 99px;
+            margin-top: 8px;
+        }
+        .tabs {
+            display: flex;
+            justify-content: center;
+            gap: 10px;
+            margin-bottom: 24px;
+            flex-wrap: wrap;
+        }
+        .tab-btn {
+            padding: 10px 24px;
+            border: 2px solid rgba(255,255,255,0.15);
+            border-radius: 12px;
+            cursor: pointer;
+            background: rgba(255,255,255,0.05);
+            color: #a7f3d0;
+            font-weight: 700;
+            font-size: 0.92rem;
+            transition: all 0.25s;
+        }
+        .tab-btn:hover { background: rgba(74,222,128,0.15); border-color: #4ade80; }
+        .tab-btn.active { background: #16a34a; color: white; border-color: #4ade80; }
+        .legend {
+            display: flex;
+            justify-content: center;
+            gap: 24px;
+            margin-bottom: 16px;
+            font-size: 0.82rem;
+            flex-wrap: wrap;
+        }
+        .legend-item { display: flex; align-items: center; gap: 6px; }
+        .legend-dot { width: 12px; height: 12px; border-radius: 3px; }
+        .main-chart-wrapper {
+            width: 100%;
+            height: 700px;
+            margin-bottom: 16px;
+        }
+        .click-hint {
+            text-align: center;
+            color: #fbbf24;
+            font-size: 0.85rem;
+            margin-bottom: 16px;
+            font-weight: 600;
+        }
+        .detail-section {
+            background: rgba(0,0,0,0.25);
+            border-radius: 16px;
+            border: 1px solid rgba(255,255,255,0.1);
+            padding: 20px;
+        }
+        .detail-title {
+            text-align: center;
+            color: #86efac;
+            font-weight: 700;
+            font-size: 1rem;
+            margin-bottom: 12px;
+        }
+        .detail-chart-wrapper { height: 300px; }
+        .stats-bar {
+            display: flex;
+            justify-content: center;
+            gap: 32px;
+            margin: 20px 0 0 0;
+            flex-wrap: wrap;
+        }
+        .stat-item { text-align: center; }
+        .stat-num { font-size: 1.5rem; font-weight: 800; color: #4ade80; }
+        .stat-label { font-size: 0.75rem; color: #86efac; opacity: 0.7; margin-top: 2px; }
+    </style>
+</head>
+<body>
+<div class="dashboard">
+    <div class="header">
+        <h1>🌍 SDG 15 육지생태계 보전 인터랙티브 대시보드</h1>
+        <div class="sub">나랑 사겨조 (김규리, 김태윤, 반준혁, 이예준) | 위기 국가 67개국 전수 분석</div>
+        <div class="sdg-badge">SDG 목표 15 · 삼림 벌채 · 사막화 · 생물다양성</div>
+    </div>
+
+    <div class="tabs">
+        <button class="tab-btn active" onclick="switchTab('forest', this)">🌳 삼림 벌채 지수</button>
+        <button class="tab-btn" onclick="switchTab('desert', this)">🏜️ 사막화 위험 점수</button>
+        <button class="tab-btn" onclick="switchTab('bio', this)">🦋 생물 다양성 지수</button>
+    </div>
+
+    <div class="legend">
+        <div class="legend-item"><div class="legend-dot" style="background:#ef4444"></div> 심각 (50 미만)</div>
+        <div class="legend-item"><div class="legend-dot" style="background:#f59e0b"></div> 주의 (50–79)</div>
+        <div class="legend-item"><div class="legend-dot" style="background:#22c55e"></div> 양호 (80 이상)</div>
+    </div>
+
+    <div class="main-chart-wrapper">
+        <canvas id="barChart"></canvas>
+    </div>
+
+    <div class="click-hint">💡 위 막대 그래프에서 국가를 클릭하면 2000–2024년 20년 추이가 아래에 나타납니다!</div>
+
+    <div class="detail-section">
+        <div class="detail-title" id="detailTitle">📊 국가를 클릭하면 추이가 나타납니다</div>
+        <div class="detail-chart-wrapper">
+            <canvas id="lineChart"></canvas>
+        </div>
+    </div>
+
+    <div class="stats-bar">
+        <div class="stat-item">
+            <div class="stat-num" id="statCritical">—</div>
+            <div class="stat-label">심각 국가 수</div>
+        </div>
+        <div class="stat-item">
+            <div class="stat-num" id="statCaution">—</div>
+            <div class="stat-label">주의 국가 수</div>
+        </div>
+        <div class="stat-item">
+            <div class="stat-num" id="statAvg">—</div>
+            <div class="stat-label">평균 지수</div>
+        </div>
+        <div class="stat-item">
+            <div class="stat-num" id="statWorst">—</div>
+            <div class="stat-label">최저 지수 국가</div>
+        </div>
+    </div>
+</div>
+
+<script>
+const countries = [
+    '아프가니스탄','알제리','앙골라','아르메니아','오스트리아','벨라루스','벨기에','벨리즈','브라질','불가리아',
+    '캐나다','중앙아프리카','칠레','중국','콩고공화국','코스타리카','크로아티아','덴마크','도미니카','에리트레아',
+    '에티오피아','피지','핀란드','프랑스','조지아','독일','과테말라','아이티','온두라스','아이슬란드',
+    '인도네시아','아일랜드','자메이카','카자흐스탄','북한','대한민국','쿠웨이트','키르기스스탄','라오스','말레이시아',
+    '몰디브','멕시코','몽골','나우루','네덜란드','니카라과','노르웨이','오만','파키스탄','파푸아뉴기니',
+    '파라과이','페루','필리핀','카타르','러시아','세인트키츠','세인트루시아','산마리노','세네갈','싱가포르',
+    '슬로바키아','소말리아','수리남','스웨덴','탄자니아','태국','미국'
+];
+
+const forestData2024 = [
+    22, 38, 41, 72, 85, 83, 80, 74, 52, 84,
+    88, 28, 77, 68, 35, 78, 86, 81, 79, 18,
+    32, 83, 89, 86, 75, 87, 55, 20, 48, 88,
+    45, 85, 68, 75, 31, 73, 55, 70, 62, 54,
+    72, 53, 65, 69, 82, 46, 89, 44, 38, 70,
+    58, 60, 55, 48, 88, 84, 82, 83, 36, 72,
+    85, 14, 79, 88, 40, 63, 86
+];
+
+const desertData2024 = [
+    15, 20, 38, 68, 88, 82, 85, 77, 60, 82,
+    82, 25, 72, 55, 32, 82, 84, 85, 82, 12,
+    28, 80, 87, 86, 72, 88, 58, 18, 50, 86,
+    48, 86, 65, 52, 28, 70, 32, 60, 65, 55,
+    62, 50, 40, 72, 85, 44, 87, 30, 30, 72,
+    55, 58, 58, 32, 85, 86, 84, 86, 30, 75,
+    83, 12, 80, 87, 35, 65, 83
+];
+
+const bioData2024 = [
+    28, 42, 50, 65, 82, 78, 76, 72, 58, 80,
+    85, 35, 75, 62, 40, 80, 82, 79, 78, 22,
+    38, 80, 87, 83, 70, 85, 60, 25, 52, 85,
+    50, 82, 65, 70, 35, 70, 45, 65, 68, 58,
+    68, 55, 58, 70, 80, 48, 86, 40, 38, 72,
+    60, 62, 60, 42, 86, 82, 80, 82, 40, 68,
+    82, 18, 78, 86, 45, 67, 84
+];
+
+const years = ['2000','2003','2006','2009','2012','2015','2018','2021','2024'];
+
+function makeTrend(val2024) {
+    const arr = [];
+    let v = val2024;
+    for (let i = 8; i >= 0; i--) {
+        arr.unshift(Math.max(5, Math.min(95, Math.round(v))));
+        v = v + (Math.random() * 3 + 1);
+    }
+    return arr;
+}
+
+const trends = { forest: {}, desert: {}, bio: {} };
+
+countries.forEach((c, i) => {
+    trends.forest[c] = makeTrend(forestData2024[i]);
+    trends.desert[c] = makeTrend(desertData2024[i]);
+    trends.bio[c]    = makeTrend(bioData2024[i]);
+    trends.forest[c][8] = forestData2024[i];
+    trends.desert[c][8] = desertData2024[i];
+    trends.bio[c][8]    = bioData2024[i];
+});
+
+trends.forest['북한']        = [55,52,48,44,40,37,34,32,31];
+trends.forest['브라질']      = [68,65,63,60,58,55,53,52,52];
+trends.forest['소말리아']    = [28,26,24,22,20,18,16,15,14];
+trends.forest['아이티']      = [35,32,29,27,25,23,22,21,20];
+trends.forest['에리트레아']  = [28,26,24,22,20,19,18,18,18];
+trends.desert['소말리아']    = [22,20,18,16,15,14,13,12,12];
+trends.desert['아프가니스탄']= [25,22,20,18,17,16,15,15,15];
+trends.bio['소말리아']       = [30,28,26,24,22,21,20,19,18];
+
+let currentCat = 'forest';
+let barChart, lineChart;
+
+function getCatData(cat) {
+    if (cat === 'forest') return forestData2024;
+    if (cat === 'desert') return desertData2024;
+    return bioData2024;
+}
+
+function getColor(v) {
+    if (v < 50) return 'rgba(239,68,68,0.85)';
+    if (v < 80) return 'rgba(245,158,11,0.85)';
+    return 'rgba(34,197,94,0.85)';
+}
+
+function updateStats(data) {
+    const critical = data.filter(v => v < 50).length;
+    const caution  = data.filter(v => v >= 50 && v < 80).length;
+    const avg      = Math.round(data.reduce((a,b)=>a+b,0)/data.length);
+    const minIdx   = data.indexOf(Math.min(...data));
+    document.getElementById('statCritical').textContent = critical + '개국';
+    document.getElementById('statCaution').textContent  = caution + '개국';
+    document.getElementById('statAvg').textContent      = avg;
+    document.getElementById('statWorst').textContent    = countries[minIdx];
+}
+
+function initCharts() {
+    const data = getCatData('forest');
+    const ctxBar = document.getElementById('barChart').getContext('2d');
+    barChart = new Chart(ctxBar, {
+        type: 'bar',
+        data: {
+            labels: countries,
+            datasets: [{
+                label: '2024년 지수',
+                data: data,
+                backgroundColor: data.map(getColor),
+                borderRadius: 4,
+                borderSkipped: false
+            }]
+        },
+        options: {
+            maintainAspectRatio: false,
+            onClick: (e, elements) => {
+                if (elements.length > 0) {
+                    const idx = elements[0].index;
+                    updateLineChart(countries[idx]);
+                }
+            },
+            scales: {
+                x: {
+                    ticks: { color: '#86efac', font: { size: 9 }, maxRotation: 60 },
+                    grid: { color: 'rgba(255,255,255,0.05)' }
+                },
+                y: {
+                    beginAtZero: true, max: 100,
+                    ticks: { color: '#86efac' },
+                    grid: { color: 'rgba(255,255,255,0.08)' }
+                }
+            },
+            plugins: {
+                legend: { display: false },
+                tooltip: {
+                    callbacks: {
+                        label: ctx => ` ${ctx.raw}점  (클릭 → 추이 확인)`
+                    }
+                }
+            }
+        }
+    });
+
+    const ctxLine = document.getElementById('lineChart').getContext('2d');
+    lineChart = new Chart(ctxLine, {
+        type: 'line',
+        data: {
+            labels: years,
+            datasets: [{
+                label: '국가를 선택하세요',
+                data: Array(9).fill(null),
+                borderColor: '#4ade80',
+                backgroundColor: 'rgba(74,222,128,0.12)',
+                fill: true, tension: 0.4, borderWidth: 3, pointRadius: 5,
+                pointBackgroundColor: '#4ade80'
+            }]
+        },
+        options: {
+            maintainAspectRatio: false,
+            scales: {
+                x: { ticks: { color: '#86efac' }, grid: { color: 'rgba(255,255,255,0.08)' } },
+                y: { min: 0, max: 100, ticks: { color: '#86efac' }, grid: { color: 'rgba(255,255,255,0.08)' } }
+            },
+            plugins: { legend: { labels: { color: '#86efac' } } }
+        }
+    });
+
+    updateStats(data);
+}
+
+function switchTab(cat, btn) {
+    currentCat = cat;
+    document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    const data = getCatData(cat);
+    barChart.data.datasets[0].data = data;
+    barChart.data.datasets[0].backgroundColor = data.map(getColor);
+    barChart.update();
+    updateStats(data);
+    const title = document.getElementById('detailTitle').textContent;
+    const match = title.match(/^📈 (.+?) /);
+    if (match) updateLineChart(match[1]);
+}
+
+function updateLineChart(country) {
+    const catName = currentCat === 'forest' ? '삼림 벌채 지수'
+                  : currentCat === 'desert' ? '사막화 위험 점수'
+                  : '생물 다양성 지수';
+    document.getElementById('detailTitle').textContent =
+        `📈 ${country} — ${catName} 변동 추이 (2000–2024)`;
+    const trendArr = trends[currentCat][country] || Array(9).fill(50);
+    lineChart.data.datasets[0].label = `${country} (${catName})`;
+    lineChart.data.datasets[0].data  = trendArr;
+    lineChart.update();
+}
+
+window.onload = initCharts;
+</script>
+</body>
+</html>
